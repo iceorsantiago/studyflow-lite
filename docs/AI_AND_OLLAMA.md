@@ -13,7 +13,11 @@ Measured with the app's own **Quick test** (Settings): six made-up days in Engli
 
 `llama3.2:3b` started repeating itself on one day and was stopped, which cost 6 checks. `qwen3:4b` scored 22 before two parser fixes that this same test led to, so its score is a little flattering.
 
-The computer was a laptop with a Ryzen 5 7235HS (4 cores, 8 threads) and 16 GB of memory, on 2026-12-27, with the graphics card hidden from Ollama and nothing else running. **This has not been tested on a laptop with 8 GB of memory.** Expect slower answers on an older processor. Six days are a small sample, so treat the scores as a comparison, not as an accuracy figure.
+The computer was a laptop with a Ryzen 5 7235HS (4 cores, 8 threads) and 16 GB of memory, on 2026-12-27, with the graphics card hidden from Ollama and nothing else running. Expect slower answers on an older processor. Six days are a small sample, so treat the scores as a comparison, not as an accuracy figure.
+
+### With 8 GB of memory
+
+On 2026-12-28 the same test ran in a virtual machine on that laptop: Debian 13, 4 processor threads, 8 GB of memory, no swap and no graphics card. `qwen3:4b` passed 24 of 29 checks at 83 s per day. The whole machine, with the app and the model loaded, used 5.5 GB at the peak and never ran out of memory. It had no desktop or browser running, so a real laptop has less to spare. **No real 8 GB laptop has been tested yet.**
 
 Repeat it on your computer with **Settings > Quick test this AI**, or:
 
