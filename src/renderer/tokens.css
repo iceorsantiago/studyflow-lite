@@ -1,51 +1,64 @@
-/* StudyFlow design tokens ("Sidekick"): dark purple ground, neon-white strokes, one cyan hint, one warm lamp tone (hero only).
+/* StudyFlow Lite design tokens: neutral graphite grey, mint from the app icon, one lavender hint (the wave in the icon).
+   StudyFlow itself is near-black purple; this grey is what tells the two apps apart at a glance.
    Every colour in the app comes from here. Dark theme only for now: a light theme is added by overriding the
    semantic tokens under :root[data-theme="light"] (the primitives below stay the same).
-   Contrast (measured): text tokens are 4.5:1 or better on ground, surface, raised and soft;
-   --sf-edge and the focus ring are 3:1 or better on every surface. Glow is decoration only. */
+   Depth: ground (gutters, wells) < surface (sidebar, page, fields) < raised (cards, dialogs) < soft (selected, buttons).
+   Something nested inside a raised card sinks back to surface; it never gets a second raise.
+   Contrast: measured in test/unit/contrast.test.cjs. Text tokens are 4.5:1 or better on all four greys (lowest: quiet on
+   soft, 4.82), and so is --sf-on-primary on every bright fill (lowest: on warn-mid, 7.2). --sf-edge and the focus ring are 3:1 or
+   better on all four (lowest: edge on soft, 3.68). --sf-line and --sf-line-2 are decoration only: never the one edge of a control,
+   and no text on line-2. */
 :root{
   /* ---- primitives ---- */
-  --sf-ground:#0B0614;
-  --sf-surface:#150C26;
-  --sf-raised:#1B1030;
-  --sf-soft:#241440;
-  --sf-line:#2E1B52;
-  --sf-line-2:#3B2766;
-  --sf-edge:#8374B8;          /* borders of inputs and controls: >= 3:1 */
-  --sf-accent:#C4B5FD;
-  --sf-accent-2:#A78BFA;
-  --sf-accent-3:#DDD6FE;
-  --sf-primary:#7C3AED;
-  --sf-primary-hi:#8B5CF6;
-  --sf-primary-dim:#5B21B6;
-  --sf-primary-deep:#3B1A7A;
-  --sf-wash-1:#1E1140;
-  --sf-wash-2:#2A1760;
-  --sf-hint:#67E8F9;
+  --sf-ground:#303334;
+  --sf-surface:#3B3F40;
+  --sf-raised:#464B4C;
+  --sf-soft:#525859;
+  --sf-line:#5B6263;
+  --sf-line-2:#6F7879;
+  --sf-edge:#B0BBBA;          /* borders of inputs and controls: >= 3:1 */
+  --sf-shade:#0D1112;         /* shadows and the dim layer behind dialogs: the grey ground is too light for either */
+  --sf-accent:#A7F3E4;
+  --sf-accent-2:#8FEBDC;
+  --sf-accent-3:#CFF9F1;
+  --sf-primary:#6FDDCC;       /* bright fill: always carries --sf-on-primary, never white */
+  --sf-primary-hi:#A7F3E4;
+  --sf-primary-dim:#5CCDBC;
+  --sf-primary-deep:#1D5C57;
+  --sf-plan:#98A4A4;          /* planned time: a quiet bar next to the coloured actual one */
+  --sf-wash-1:#38504F;
+  --sf-wash-2:#3A5A58;
+  --sf-hint:#D0C5FE;
   --sf-lamp:#FFE9B8;
-  --sf-text:#F8F6FF;
-  --sf-muted:#C4B8E6;
-  --sf-quiet:#B3A6DA;         /* smallest secondary text: >= 4.5:1 on soft */
-  /* status (colour is never the only cue) */
-  --sf-danger:#FDA4AF;--sf-danger-bg:#3A1230;--sf-danger-line:#6E2A55;
-  --sf-warn:#F6D38D;--sf-warn-mid:#C9963F;--sf-warn-bg:#2B2218;
-  --sf-ok:#A4C875;--sf-ok-mid:#4F9C7C;--sf-ok-bg:#1D2B25;
-  --sf-info:#8DBFE3;--sf-info-mid:#5FA3B5;--sf-info-bg:#1F2A2D;
+  --sf-text:#F5F7F7;
+  --sf-muted:#DDE2E2;
+  --sf-quiet:#CDD4D4;         /* smallest secondary text: >= 4.5:1 on soft */
+  /* status (colour is never the only cue); -mid is for lines, bars and fills that carry --sf-on-primary */
+  --sf-danger:#FFC6CC;--sf-danger-mid:#EC93A0;--sf-danger-bg:#54383D;--sf-danger-line:#A8707A;
+  --sf-warn:#F6D38D;--sf-warn-mid:#D3A24C;--sf-warn-bg:#4D4433;
+  --sf-ok:#C1E098;--sf-ok-mid:#6DBB98;--sf-ok-bg:#38504A;
+  --sf-info:#B9DBF3;--sf-info-mid:#7DB6C6;--sf-info-bg:#36494F;
   /* subject palette */
   --subject-physics:#D7A06B;--subject-os:#F0A0C0;--subject-network:#83A7D6;--subject-ai:#B58AD1;--subject-web:#78B7A4;--subject-db:#D2C278;
+  /* a subject can have any colour, so stripes, dots and bars lift a dark one to this OKLCH lightness (3:1 on soft); the hue stays */
+  --sf-mark-l:.76;
   /* ---- semantic (what styles.css uses) ---- */
   --bg:var(--sf-ground);--surface:var(--sf-surface);--raised:var(--sf-raised);--soft:var(--sf-soft);--line:var(--sf-line);
   --muted:var(--sf-muted);--quiet:var(--sf-quiet);--white:var(--sf-text);
   --red:var(--sf-primary-dim);--red-soft:var(--sf-wash-1);--green:var(--sf-ok);
   --sf-focus:var(--sf-hint);--sf-focus-width:2.5px;--sf-focus-offset:2.5px;
-  --sf-on-primary:#FFFFFF;
+  --sf-on-primary:#08211F;    /* ink on mint, status and calendar fills: the dark ground of the icon */
   /* ---- spacing, radius, glow, type ---- */
   --sf-space-1:4px;--sf-space-2:8px;--sf-space-3:12px;--sf-space-4:16px;--sf-space-5:24px;--sf-space-6:32px;
   --radius:18px;--sf-radius-sm:8px;--sf-radius:12px;--sf-radius-lg:18px;
   --sf-glow:0 0 24px color-mix(in srgb,var(--sf-primary) 35%,transparent);   /* decoration only */
   --sf-glow-soft:0 0 14px color-mix(in srgb,var(--sf-accent) 22%,transparent);
-  --sf-hero-sky-top:#1A0F33;--sf-hero-pane:#0F0824;--sf-hero-moon:#5B3FBF;
   color-scheme:dark;
 }
+/* The hero is a night scene, so it keeps its own dark teal set (the ground of the app icon) instead of the grey. */
+.sf-hero{
+  --sf-ground:#081517;--sf-surface:#12282B;--sf-line:#24474A;--sf-wash-2:#17454A;--sf-accent:#99F6E4;
+  --sf-hero-sky-top:#12343A;--sf-hero-pane:#0B1E21;--sf-hero-moon:#2F7F83;
+}
 /* Light theme hook (not shipped yet):
-:root[data-theme="light"]{ --sf-ground:#FBFAFF; --sf-surface:#FFFFFF; ... } */
+:root[data-theme="light"]{ --sf-ground:#AEB6B6; --sf-surface:#CDD3D2; ... } */

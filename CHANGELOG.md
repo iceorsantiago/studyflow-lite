@@ -4,6 +4,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Changed
+
+- New look: graphite grey surfaces with a mint accent from the app icon, instead of StudyFlow's near-black purple. Errors, delete buttons and important items now have their own rose colour, and every input has a visible border.
+
 ## [0.1.0] - Unreleased
 
 First version, based on [StudyFlow](https://github.com/iceorsantiago/studyflow) at commit `0a9240f`.
