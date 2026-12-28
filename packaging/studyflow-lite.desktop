@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=StudyFlow Lite
+GenericName=Study planner
+Comment=A private, study and time tracker for small computers
+Exec=studyflow-lite %U
+Icon=studyflow-lite
+Terminal=false
+Categories=Education;Office;
+Keywords=study;timer;planner;deadlines;timetable;
+StartupWMClass=studyflow-lite
+StartupNotify=true

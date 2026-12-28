@@ -1,0 +1,231 @@
+// materials, voice
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { tempDir } = require('./helpers.cjs');
+const materials = require('../../src/main/materials.cjs');
+const { createVoice, wav16, finish, PINS } = require('../../src/main/voice.cjs');
+
+// ---- materials
+function minimalPdf(text) {
+  const objs = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 144] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
+    null,
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'
+  ];
+  const stream = `BT /F1 12 Tf 20 100 Td (${text}) Tj ET`;
+  objs[3] = `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`;
+  let out = '%PDF-1.4\n';
+  const offsets = objs.map((body, i) => { const at = out.length; out += `${i + 1} 0 obj\n${body}\nendobj\n`; return at; });
+  const xref = out.length;
+  out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n` + offsets.map((o) => `${String(o).padStart(10, '0')} 00000 n \n`).join('');
+  out += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(out, 'latin1');
+}
+
+async function officeZip(files) {
+  const JSZip = require('jszip');
+  const zip = new JSZip();
+  for (const [name, body] of Object.entries(files)) zip.file(name, body);
+  return zip.generateAsync({ type: 'nodebuffer' });
+}
+
+test('materials: scan catalogues known types, skips hidden entries, survives symlink loops', (t) => {
+  const root = tempDir(t);
+  fs.mkdirSync(path.join(root, 'Physics', 'Unit 1'), { recursive: true });
+  fs.mkdirSync(path.join(root, '.git'));
+  fs.writeFileSync(path.join(root, 'Physics', 'Unit 1', 'notes.md'), '# n');
+  fs.writeFileSync(path.join(root, 'Physics', 'slides.PDF'), 'x');
+  fs.writeFileSync(path.join(root, 'Physics', 'app.exe'), 'x');
+  fs.writeFileSync(path.join(root, '.git', 'config.txt'), 'x');
+  fs.symlinkSync(root, path.join(root, 'Physics', 'loop'));
+  fs.symlinkSync(path.join(root, 'nowhere'), path.join(root, 'dangling.txt'));
+  const names = materials.scan(root).map((f) => path.relative(root, f.path).split(path.sep).join('/')).sort();
+  assert.deepEqual(names, ['Physics/Unit 1/notes.md', 'Physics/slides.PDF']);
+});
+
+test('materials: extracts text from txt, docx, pptx, xlsx and pdf', async (t) => {
+  const root = tempDir(t);
+  const write = (name, data) => { const p = path.join(root, name); fs.writeFileSync(p, data); return p; };
+  const txt = write('a.txt', 'plain ñandú');
+  const docx = write('b.docx', await officeZip({
+    '[Content_Types].xml': '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',
+    '_rels/.rels': '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
+    'word/document.xml': '<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Unit 3 Thermodynamics</w:t></w:r></w:p></w:body></w:document>'
+  }));
+  const pptx = write('c.pptx', await officeZip({
+    'ppt/slides/slide10.xml': '<p:sld xmlns:a="a" xmlns:p="p"><a:t>Ten</a:t></p:sld>',
+    'ppt/slides/slide2.xml': '<p:sld xmlns:a="a" xmlns:p="p"><a:t>Scheduling &amp; MLFQ</a:t></p:sld>'
+  }));
+  const XLSX = require('xlsx');
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Exam', 'Weight'], ['Midterm', 0.3]]), 'Grades');
+  const xlsx = write('d.xlsx', XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }));
+  const pdf = write('e.pdf', minimalPdf('Syllabus Physics II weekly plan'));
+
+  assert.deepEqual(await materials.extractText(txt), { supported: true, text: 'plain ñandú' });
+  assert.match((await materials.extractText(docx)).text, /Unit 3 Thermodynamics/);
+  assert.equal((await materials.extractText(pptx)).text, '2: Scheduling & MLFQ\n10: Ten');
+  assert.match((await materials.extractText(xlsx)).text, /Sheet: Grades\nExam,Weight\nMidterm,0.3/);
+  const pdfOut = await materials.extractText(pdf);
+  assert.equal(pdfOut.supported, true, pdfOut.reason);
+  assert.match(pdfOut.text, /Page 1: Syllabus Physics II weekly plan/);
+  assert.equal((await materials.extractText(write('f.png', 'x'))).supported, false);
+  assert.match((await materials.extractText(path.join(root, 'missing.pdf'))).reason, /ENOENT/);
+  assert.deepEqual(materials.readText(path.join(root, 'b.docx')), { text: '', supported: false });
+});
+
+test('materials: watch reports new files and ignores hidden ones', async (t) => {
+  const root = tempDir(t);
+  const events = [];
+  const watcher = materials.watch(root, (e) => events.push(e.filename));
+  t.after(() => watcher.close());
+  fs.writeFileSync(path.join(root, '.hidden.swp'), 'x');
+  fs.writeFileSync(path.join(root, 'new.md'), 'x');
+  await new Promise((r) => setTimeout(r, 300));
+  assert.ok(events.includes('new.md'));
+  assert.ok(!events.some((e) => e.startsWith('.')));
+  assert.equal(materials.watch(path.join(root, 'nope'), () => {}), null);
+});
+
+// ---- voice
+test('voice: wav header and transcript cleanup', () => {
+  const wav = wav16(new Float32Array([0, 1, -1, 2]));
+  assert.equal(wav.toString('ascii', 0, 4), 'RIFF');
+  assert.equal(wav.readUInt32LE(24), 16000);
+  assert.equal(wav.readInt16LE(46), 32767);
+  assert.equal(wav.readInt16LE(50), 32767); // clipped
+  assert.equal(finish(' [BLANK_AUDIO] Thank you. '), '');
+  assert.equal(finish('Studied OS (silence) from 2 to 4'), 'Studied OS from 2 to 4');
+  // SF-042: what the real engine produced for a tone and for white noise (Phase G)
+  assert.equal(finish('(BEEPING)'), '');
+  assert.equal(finish('ლლლლლ'), '');
+  assert.equal(finish('[MUSIC PLAYING] *beep* ♪♪'), '');
+  assert.equal(finish('Estudié química (tos) de 3 a 5'), 'Estudié química (tos) de 3 a 5', 'a real word in parentheses stays');
+  assert.equal(finish('I went to the gym (beeping) at 6'), 'I went to the gym at 6');
+});
+
+// A stand-in whisper-cli that writes its arguments to args.txt next to itself and prints a transcript. On Windows the
+// engine must be a real .exe (it is started without a shell), so a tiny one is compiled with the C# compiler that ships
+// with the .NET Framework on every Windows host.
+const CSC = process.platform === 'win32' ? path.join(process.env.WINDIR || 'C:\\Windows', 'Microsoft.NET', 'Framework64', 'v4.0.30319', 'csc.exe') : '';
+function fakeWhisperCli(dir) {
+  if (process.platform !== 'win32') {
+    const fake = path.join(dir, 'whisper-cli');
+    fs.writeFileSync(fake, '#!/bin/sh\necho "$@" > "$(dirname "$0")/args.txt"\necho " Fui a física a las nueve. "\n', { mode: 0o755 });
+    return fake;
+  }
+  const source = path.join(dir, 'fake.cs'), fake = path.join(dir, 'whisper-cli.exe');
+  fs.writeFileSync(source, [
+    'using System; using System.IO; using System.Text;',
+    'class P { static int Main(string[] a) {',
+    '  var utf8 = new UTF8Encoding(false);',
+    '  var dir = Path.GetDirectoryName(System.Reflection.Assembly.GetExecutingAssembly().Location);',
+    '  File.WriteAllText(Path.Combine(dir, "args.txt"), string.Join(" ", a) + "\\n", utf8);',
+    '  var bytes = utf8.GetBytes(" Fui a f\\u00edsica a las nueve. \\n"); var o = Console.OpenStandardOutput(); o.Write(bytes, 0, bytes.Length);',
+    '  return 0; } }'
+  ].join('\n'));
+  require('node:child_process').execFileSync(CSC, ['/nologo', `/out:${fake}`, source], { stdio: 'pipe', windowsHide: true });
+  return fake;
+}
+
+test('voice: runs a whisper-cli found via SF_WHISPER_CLI with the expected arguments', { skip: CSC && !fs.existsSync(CSC) ? 'no C# compiler to build the fake whisper-cli.exe' : false }, async (t) => {
+  const voiceTmpBefore = new Set(fs.readdirSync(require('node:os').tmpdir()).filter((f) => f.startsWith('studyflow-lite-voice-')));
+  const dir = tempDir(t);
+  const fake = fakeWhisperCli(dir);
+  const voiceDir = path.join(dir, 'voice');
+  fs.mkdirSync(voiceDir);
+  fs.truncateSync(fs.openSync(path.join(voiceDir, 'ggml-base-q5_1.bin'), 'w') && path.join(voiceDir, 'ggml-base-q5_1.bin'), PINS.model.bytes); // sparse, right size
+  const voice = createVoice({ dir: voiceDir, env: { SF_WHISPER_CLI: fake, PATH: process.env.PATH } });
+  assert.deepEqual({ ...voice.status(), canBuild: undefined }, { ready: true, engine: true, engineSource: 'env', model: true, canBuild: undefined, modelName: 'base', megabytes: 0, fake: false }); // nothing left to download
+  const text = await voice.transcribe(new Float32Array(16000), 'Physics II', 'es');
+  assert.equal(text, 'Fui a física a las nueve.');
+  const args = fs.readFileSync(path.join(dir, 'args.txt'), 'utf8');
+  assert.match(args, /-l es /);
+  assert.match(args, /--prompt Physics II/);
+  assert.equal(await voice.transcribe(new Float32Array(100), '', 'en'), ''); // too short: skipped
+  assert.deepEqual(fs.readdirSync(require('node:os').tmpdir()).filter((f) => f.startsWith('studyflow-lite-voice-') && !voiceTmpBefore.has(f)), []); // its own temp audio removed
+});
+
+test('voice: not ready without an engine; checksum mismatch discards the download', async (t) => {
+  const dir = tempDir(t);
+  const fetchImpl = async () => new Response(new Uint8Array([1, 2, 3]));
+  // Building the engine from source is Linux-only (see windows.test.cjs for Windows); run that logic explicitly.
+  const voice = createVoice({ dir, env: { PATH: '/nonexistent' }, fetchImpl, platform: 'linux' });
+  const s = voice.status();
+  assert.equal(s.ready, false);
+  assert.equal(s.engineSource, null);
+  assert.equal(s.canBuild, false);
+  await assert.rejects(voice.setup({ send() {} }), (e) => /cmake and g\+\+/.test(e.message) && /Choose an existing whisper-cli/.test(e.message) && !/sudo|SF_WHISPER_CLI/.test(e.message));
+  await assert.rejects(voice.transcribe(new Float32Array(16000)), /not set up yet/);
+  const withEngine = createVoice({ dir, env: { SF_WHISPER_CLI: '/bin/true', PATH: '/nonexistent' }, fetchImpl, platform: 'linux' });
+  await assert.rejects(withEngine.setup({ send() {} }), /did not match its published checksum/);
+  assert.deepEqual(fs.readdirSync(dir).filter((f) => f.endsWith('.part')), []);
+});
+
+test('SF-043: an interrupted model download continues where it stopped', async (t) => {
+  const dir = tempDir(t), crypto = require('node:crypto');
+  const body = crypto.randomBytes(300000), saved = PINS.model;
+  PINS.model = { url: 'http://model.test/m.bin', bytes: body.length, sha256: crypto.createHash('sha256').update(body).digest('hex'), label: 'test model' };
+  t.after(() => { PINS.model = saved; });
+  const calls = [];
+  const broken = (bytes) => new ReadableStream({ sent: false, pull(c) { if (this.sent) c.error(new Error('connection reset')); else { this.sent = true; c.enqueue(new Uint8Array(bytes)); } } });
+  let mode = 'cut';
+  const fetchImpl = async (_url, opts = {}) => {
+    const range = opts.headers?.range; calls.push(range || 'full');
+    if (mode === 'cut') return new Response(broken(body.subarray(0, 120000)), { status: 200 });
+    if (mode === 'ignore-range') return new Response(body, { status: 200 });
+    const from = Number(/bytes=(\d+)-/.exec(range)[1]);
+    return new Response(body.subarray(from), { status: 206 });
+  };
+  const voice = createVoice({ dir, env: { SF_WHISPER_CLI: '/bin/true', PATH: '/nonexistent' }, fetchImpl });
+  await assert.rejects(voice.setup({ send() {} }), /interrupted\. Try again: it continues where it stopped/);
+  assert.equal(fs.statSync(path.join(dir, 'ggml-base-q5_1.bin.part')).size, 120000); // kept
+  mode = 'resume';
+  let first = null;
+  await voice.setup({ send: (_c, p) => { if (p.stage === 'model' && first === null) first = p.received; } });
+  assert.deepEqual(calls, ['full', 'bytes=120000-']);
+  assert.ok(first > 120000, 'progress starts from the bytes already on disk');
+  assert.ok(fs.readFileSync(path.join(dir, 'ggml-base-q5_1.bin')).equals(body));
+  assert.equal(voice.status().model, true);
+  // a server that ignores the range sends everything again: the file is rebuilt from zero, not appended
+  fs.renameSync(path.join(dir, 'ggml-base-q5_1.bin'), path.join(dir, 'ggml-base-q5_1.bin.part'));
+  fs.truncateSync(path.join(dir, 'ggml-base-q5_1.bin.part'), 50000);
+  mode = 'ignore-range';
+  await voice.setup({ send() {} });
+  assert.ok(fs.readFileSync(path.join(dir, 'ggml-base-q5_1.bin')).equals(body));
+  assert.deepEqual(fs.readdirSync(dir).filter((f) => f.endsWith('.part')), []);
+});
+
+test('SF-035: an unreadable subfolder does not stop the folder watch', async (t) => {
+  const dir = tempDir(t);
+  fs.mkdirSync(path.join(dir, 'a', 'b'), { recursive: true });
+  fs.mkdirSync(path.join(dir, 'private')); fs.chmodSync(path.join(dir, 'private'), 0o000);
+  const seen = [];
+  const w = materials.watch(dir, (c) => seen.push(c.filename));
+  assert.ok(w, 'a watcher was created');
+  fs.writeFileSync(path.join(dir, 'a', 'b', 'new.md'), 'x');
+  for (let i = 0; i < 40 && !seen.some((f) => f.endsWith('new.md')); i++) await new Promise((r) => setTimeout(r, 50));
+  w.close();
+  fs.chmodSync(path.join(dir, 'private'), 0o700);
+  assert.ok(seen.some((f) => f === path.join('a', 'b', 'new.md')), JSON.stringify(seen));
+  // a folder created after the watch started is watched too
+  const seen2 = [], w2 = materials.watch(dir, (c) => seen2.push(c.filename));
+  fs.mkdirSync(path.join(dir, 'later')); await new Promise((r) => setTimeout(r, 100));
+  fs.writeFileSync(path.join(dir, 'later', 'x.md'), 'x');
+  for (let i = 0; i < 40 && !seen2.includes(path.join('later', 'x.md')); i++) await new Promise((r) => setTimeout(r, 50));
+  w2.close();
+  assert.ok(seen2.includes(path.join('later', 'x.md')), JSON.stringify(seen2));
+});
+
+test('voice: the smallest model is a choice kept next to the models; anything else is the standard one', (t) => {
+  const dir = tempDir(t), voice = createVoice({ dir, env: { SF_WHISPER_CLI: process.execPath, PATH: '' }, platform: 'linux' });
+  assert.equal(voice.status().modelName, 'base');
+  assert.equal(voice.status().megabytes, 60);
+  const st = voice.setModel('tiny');
+  assert.deepEqual([st.modelName, st.megabytes, voice.modelPath()], ['tiny', 32, path.join(dir, 'ggml-tiny-q5_1.bin')]);
+  assert.equal(voice.setModel('nonsense').modelName, 'base');
+});
