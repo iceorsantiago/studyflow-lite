@@ -21,7 +21,7 @@
   const TYPES = ['period', 'special', 'holiday', 'regular', 'classes-boundary'];
   const TYPE_LABEL = { period: 'Start / end of period', special: 'Special activities', holiday: 'Holiday', regular: 'Regular activities', 'classes-boundary': 'Start / end of classes' };
   const TYPE_HINT = 'type is one of: period (start or end of the term), classes-boundary (first or last day of classes), holiday (no classes), regular, special (exams and other events). If the column is left out, labels such as "Classes start" or "Holiday" are recognized (common Spanish labels work too).';
-  const TYPE_COLOR = { period: '#62a8de', special: '#1f5f8b', holiday: '#e8920c', regular: '#8c8c8c', 'classes-boundary': '#5cb85c' };
+  const TYPE_COLOR = { period: '#62a8de', special: '#b9a7ee', holiday: '#e8920c', regular: '#8c8c8c', 'classes-boundary': '#5cb85c' };
   const MONTHS = { ENE: 1, FEB: 2, MAR: 3, ABR: 4, MAY: 5, JUN: 6, JUL: 7, AGO: 8, SEP: 9, SET: 9, OCT: 10, NOV: 11, DIC: 12, JAN: 1, APR: 4, AUG: 8, DEC: 12 };
   const MONTH_NAMES = ['', 'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   const pad2 = (n) => String(n).padStart(2, '0');

@@ -109,7 +109,7 @@ function createWindow() {
   const zoom = readZoom();
   win = new BrowserWindow({
     width: 1600, height: 960, minWidth: 980, minHeight: 680,
-    backgroundColor: '#121212', title: "StudyFlow Lite", icon: icon.isEmpty() ? undefined : icon,
+    backgroundColor: '#303334', title: "StudyFlow Lite", icon: icon.isEmpty() ? undefined : icon,
     autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, zoomFactor: zoom }
   });

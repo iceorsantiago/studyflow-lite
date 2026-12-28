@@ -313,7 +313,7 @@
   /** The Planner's class list between semesters: a note first, the old timetable folded away. */
   function plannerNote(renderClasses) {
     const next = nextPlanned();
-    return `<p class="sv-small">No semester is running, so there are no classes to attend. ${next ? `${safe(next.name)} classes start ${fmt(next.classesStart || next.start)}; its timetable appears here when you activate it.` : ''}</p><details><summary class="sv-small" style="cursor:pointer;color:#ca5975">Show the last timetable (ended)</summary>${renderClasses()}</details>`;
+    return `<p class="sv-small">No semester is running, so there are no classes to attend. ${next ? `${safe(next.name)} classes start ${fmt(next.classesStart || next.start)}; its timetable appears here when you activate it.` : ''}</p><details><summary class="sv-small" style="cursor:pointer;color:var(--sf-accent-2)">Show the last timetable (ended)</summary>${renderClasses()}</details>`;
   }
   /** Goals that only make sense during a semester are shown for what they were, not as 0%. */
   function goalOverride(g) {
