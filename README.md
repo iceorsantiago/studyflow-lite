@@ -24,7 +24,7 @@ A study and time tracker for students whose laptop has no graphics card. You wri
 
 On a Ryzen 5 7235HS laptop with the graphics card switched off for the test, the default model (`qwen3:4b`, 2.5 GB) took about a minute and a half to read a day and passed 26 of 29 checks on six made-up days. It used 3.2 GB of memory.
 
-It is designed for laptops with 8 GB of memory, but that laptop had 16 GB: **it has not been tested on an 8 GB one yet.**
+It also ran in a virtual machine with 8 GB of memory and no graphics card (24 of 29 checks, 5.5 GB in use at the peak). **It has not been tested on a real 8 GB laptop yet**, where the processor may be slower and a desktop and browser need memory too.
 
 The model loads when you first use it and leaves memory after 5 idle minutes. Voice typing uses a 60 MB speech model, also on the processor. Details and known mistakes are in [The local AI](docs/AI_AND_OLLAMA.md).
 

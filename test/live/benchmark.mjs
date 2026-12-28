@@ -20,9 +20,11 @@ const HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'studyflow-lite-bench-'));
 // setup marked done (a new install would otherwise open it over the page).
 fs.mkdirSync(path.join(HOME, '.local', 'share', 'studyflow-lite'), { recursive: true, mode: 0o700 });
 fs.writeFileSync(path.join(HOME, '.local', 'share', 'studyflow-lite', 'studyflow-data.json'), JSON.stringify({ schema: 1, settings: { onboarded: true, startupAsked: true, ...(process.env.SF_OLLAMA_MODEL ? { ollamaModel: process.env.SF_OLLAMA_MODEL } : {}), ...(process.env.SF_OLLAMA_URL ? { ollamaUrl: process.env.SF_OLLAMA_URL } : {}) }, subjects: [], sessions: [], plans: [] }), { mode: 0o600 });
-const keep = ['PATH', 'XDG_RUNTIME_DIR', 'DBUS_SESSION_BUS_ADDRESS', 'LANG'];
+// Headless Chromium needs a graphics driver; under xvfb-run (for example in a virtual machine) the X display is used.
+const x11 = !!process.env.DISPLAY && !process.env.WAYLAND_DISPLAY;
+const keep = [...(x11 ? ['DISPLAY', 'XAUTHORITY'] : []), 'PATH', 'XDG_RUNTIME_DIR', 'DBUS_SESSION_BUS_ADDRESS', 'LANG'];
 const env = { ...Object.fromEntries(keep.filter((k) => process.env[k]).map((k) => [k, process.env[k]])), HOME };
-const child = spawn(ELECTRON, [ROOT, '--remote-debugging-port=0', '--ozone-platform=headless'], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+const child = spawn(ELECTRON, [ROOT, '--remote-debugging-port=0', `--ozone-platform=${x11 ? 'x11' : 'headless'}`], { env, stdio: ['ignore', 'pipe', 'pipe'] });
 let stderr = '';
 const wsUrl = await new Promise((resolve, reject) => {
   child.stderr.on('data', (d) => { stderr += d; const m = stderr.match(/DevTools listening on (ws:\/\/\S+)/); if (m) resolve(m[1]); });

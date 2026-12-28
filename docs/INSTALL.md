@@ -13,7 +13,7 @@ cd studyflow-lite
 studyflow-lite
 ```
 
-`./install.sh --uninstall` removes the app and keeps your data. `npm run make:deb` builds a `.deb` instead (needs `dpkg` and `fakeroot`).
+`./install.sh --uninstall` removes the app and keeps your data. `npm run make:deb` builds a `.deb` instead (needs `dpkg` and `fakeroot`). Both were tested on a clean Debian 13 virtual machine.
 
 ## Windows x64
 
